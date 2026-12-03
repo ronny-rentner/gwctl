@@ -102,13 +102,15 @@ step('Opening Terminal', async () => {
     await waitFor(() => findWindow(terminal), global.window_manager, ['map']);
 });
 
-// Each case types one line, which the last steps check in the files.
+// Both applications write these cases to files checked by the last steps.
+const longText = `${'x'.repeat(3998)}\n🙂\n${'é'.repeat(1997)}\nend`;
 const cases = [
     ['Preview then commit', {preview: 'one', commit: 'one'}],
     ['A second preview then commit', {preview: 'two', commit: 'two'}],
     ['A preview in reset mode COMMIT then commit', {preview: 'three', commit: 'three'}],
     ['A preview in reset mode CLEAR then commit', {preview: 'four', clear: true, commit: 'four'}],
     ['An empty commit', {preview: 'five', commit: ''}],
+    ['A long preview followed by a three-chunk commit', {preview: longText, commit: longText}],
 ];
 
 for (const [name, {preview, clear = false, commit}] of cases) {
@@ -167,11 +169,11 @@ step('ActivateWorkspace switches the active workspace', async () => {
 
 step('Checking the lines typed into Text Editor', async () => {
     // Text Editor adds a newline after the document's last line when it saves.
-    equal(readFile(editor.file), 'one\ntwo\nthree\nfour\n\n\n', 'Text Editor file');
+    equal(readFile(editor.file), `one\ntwo\nthree\nfour\n\n${longText}\n\n`, 'Text Editor file');
 });
 
 step('Checking the lines typed into Terminal', async () => {
-    equal(readFile(terminal.file), 'one\ntwo\nthree\nfour\n\n', 'Terminal file');
+    equal(readFile(terminal.file), `one\ntwo\nthree\nfour\n\n${longText}\n`, 'Terminal file');
 });
 
 export async function run() {

@@ -236,7 +236,7 @@ const DBUS_INTERFACE = `
             <annotation name="Description" value="Text to insert." />
          </arg>
          <arg type="b" direction="in" name="preedit">
-            <annotation name="Description" value="Insert text in preedit mode which allows replacing the text." />
+            <annotation name="Description" value="Insert text in preedit mode which allows replacing the text (max. 4000 UTF-8 bytes)." />
          </arg>
          <arg type="b" direction="in" name="clear">
             <annotation name="Description" value="Clear preedit text on input reset." />
@@ -506,7 +506,23 @@ export default class Extension {
 
   Type(text, preedit, clear) {
     const inputMethod = global.stage.context.get_backend().get_input_method();
+    const bytes = new TextEncoder().encode(text);
+    const decoder = new TextDecoder();
+    const chunks = [];
+    let end = bytes.length;
+    // Work backwards so the first chunk is the whole suffix available for the preview.
+    do {
+      // Wayland limits input-method strings to 4000 UTF-8 bytes. GTK terminates the application when an oversized message breaks its Wayland connection.
+      let start = Math.max(0, end - 4000);
+      while ((bytes[start] & 0xc0) === 0x80) { // Skip a partial UTF-8 character.
+        start++;
+      }
+      chunks.push(decoder.decode(bytes.subarray(start, end)));
+      end = start;
+    } while (!preedit && end > 0);
+
     if (preedit) {
+      const text = chunks[0];
       const cursor = [...text].length;
       inputMethod.set_preedit_text(text === '' ? null : text, cursor, cursor,
         clear ? Clutter.PreeditResetMode.CLEAR : Clutter.PreeditResetMode.COMMIT);
@@ -514,7 +530,15 @@ export default class Extension {
       // A commit should replace the preview, but Mutter 50.5 sends its stored preview again right after the commit, in
       // the same text-input "done". Clearing the stored preview first prevents it.
       inputMethod.set_preedit_text(null, 0, 0, Clutter.PreeditResetMode.CLEAR);
-      inputMethod.commit(text);
+      inputMethod.commit(chunks.pop());
+      while (chunks.length > 0) {
+        const time = GLib.get_monotonic_time();
+        // Sending these chunks back to back makes GTK insert only the last one (GTK BUG).
+        // To work around this bug, we trigger an additional void key press which forces GTK to flush.
+        inputMethod.forward_key(Clutter.KEY_VoidSymbol, 8, 0, time, true);
+        inputMethod.forward_key(Clutter.KEY_VoidSymbol, 8, 0, time, false);
+        inputMethod.commit(chunks.pop());
+      }
     }
   }
 
