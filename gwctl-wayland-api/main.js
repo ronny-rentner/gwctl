@@ -344,6 +344,7 @@ export default class Extension {
       fullscreen: GLib.Variant.new('b', window.is_fullscreen()),
       maximized: GLib.Variant.new('b', window.is_maximized()),
       minimized: GLib.Variant.new('b', window.minimized),
+      demands_attention: GLib.Variant.new('b', window.demands_attention),
       pid: GLib.Variant.new('i', window.get_pid()),
       wm_class_instance: GLib.Variant.new('s', window.get_wm_class_instance() ?? ''),
       ...this._rectInfo(window.get_frame_rect()),

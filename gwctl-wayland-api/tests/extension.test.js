@@ -167,6 +167,14 @@ step('ActivateWorkspace switches the active workspace', async () => {
     equal(list('ListWorkspaces')[0].active, false, 'ListWorkspaces active of an inactive workspace');
 });
 
+step('List reports a window that demands attention', async () => {
+    const terminalWindow = findWindow(terminal);
+    equal(list('List').find(window => window.id === terminalWindow.get_id()).demands_attention, false, 'List demands_attention of an ordinary window');
+    // Mutter sets the flag only for a window the user cannot see, which the terminal on the inactive workspace 0 is.
+    terminalWindow.set_demands_attention();
+    equal(list('List').find(window => window.id === terminalWindow.get_id()).demands_attention, true, 'List demands_attention of a window asking for attention');
+});
+
 step('Checking the lines typed into Text Editor', async () => {
     // Text Editor adds a newline after the document's last line when it saves.
     equal(readFile(editor.file), `one\ntwo\nthree\nfour\n\n${longText}\n\n`, 'Text Editor file');
