@@ -199,6 +199,12 @@ const DBUS_INTERFACE = `
          </arg>
          <annotation name="Description" value="Restores a minimized window, making it visible again." />
       </method>
+      <method name="UndemandAttention">
+         <arg type="u" direction="in" name="winid">
+            <annotation name="Description" value="The ID of the window that no longer demands attention." />
+         </arg>
+         <annotation name="Description" value="Ends the specified window's demand for attention without focusing it." />
+      </method>
       <method name="Activate">
          <arg type="u" direction="in" name="winid">
             <annotation name="Description" value="The ID of the window to activate (focus)." />
@@ -476,6 +482,10 @@ export default class Extension {
 
   Unminimize(winid) {
     this._findWindow(winid).unminimize();
+  }
+
+  UndemandAttention(winid) {
+    this._findWindow(winid).unset_demands_attention();
   }
 
   Activate(winid) {

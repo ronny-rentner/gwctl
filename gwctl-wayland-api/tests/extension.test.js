@@ -175,6 +175,14 @@ step('List reports a window that demands attention', async () => {
     equal(list('List').find(window => window.id === terminalWindow.get_id()).demands_attention, true, 'List demands_attention of a window asking for attention');
 });
 
+step('UndemandAttention ends a demand for attention without focusing the window', async () => {
+    const terminalWindow = findWindow(terminal);
+    extension.UndemandAttention(terminalWindow.get_id());
+    const window = list('List').find(window => window.id === terminalWindow.get_id());
+    equal(window.demands_attention, false, 'List demands_attention after UndemandAttention');
+    equal(window.focus, false, 'List focus after UndemandAttention');
+});
+
 step('Checking the lines typed into Text Editor', async () => {
     // Text Editor adds a newline after the document's last line when it saves.
     equal(readFile(editor.file), `one\ntwo\nthree\nfour\n\n${longText}\n\n`, 'Text Editor file');

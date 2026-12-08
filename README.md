@@ -108,6 +108,9 @@ gwctl unfullscreen WINDOW_ID
 # Switch a window's fullscreen state to the opposite; stick, keepabove, maximize and minimize work the same
 gwctl toggle fullscreen WINDOW_ID
 
+# End a window's demand for attention without focusing it
+gwctl undemandattention WINDOW_ID
+
 # Move a window to the second monitor
 gwctl movetomonitor WINDOW_ID 1
 
