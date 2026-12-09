@@ -1,0 +1,8 @@
+[package]
+name = "gwctl-wayland-proxy"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+wl-proxy = { git = "https://github.com/ronny-rentner/wl-proxy", branch = "readable-fd", features = ["all-protocols"] }
+libc = "0.2"
