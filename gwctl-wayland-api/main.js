@@ -278,16 +278,6 @@ const MODIFIERS = {
   esc: Clutter.KEY_Escape,
 };
 
-// The commands Toggle switches, each with the List field that tells whether its state is on, the method that runs it
-// and the method that undoes it.
-const TOGGLES = {
-  stick: ['on_all_workspaces', 'Stick', 'Unstick'],
-  keepabove: ['above', 'KeepAbove', 'UnkeepAbove'],
-  fullscreen: ['fullscreen', 'Fullscreen', 'Unfullscreen'],
-  maximize: ['maximized', 'Maximize', 'Unmaximize'],
-  minimize: ['minimized', 'Minimize', 'Unminimize'],
-};
-
 export default class Extension {
   enable() {
     // Keep D-Bus export setup with the implementation so the entry shim stays trivial.
@@ -334,15 +324,20 @@ export default class Extension {
     };
   }
 
+  // Mutter returns null for a string a window does not have, and D-Bus has no null, so it goes out as an empty string.
+  _stringVariant(value) {
+    return GLib.Variant.new('s', value ?? '');
+  }
+
   _windowInfo(window) {
     return {
       id: GLib.Variant.new('t', window.get_id()),
-      title: GLib.Variant.new('s', window.get_title()),
-      // Mutter returns null for a missing WM_CLASS, and D-Bus has no null, so both its parts go out as empty strings.
-      wm_class: GLib.Variant.new('s', window.get_wm_class() ?? ''),
+      title: this._stringVariant(window.get_title()),
+      wm_class: this._stringVariant(window.get_wm_class()),
       focus: GLib.Variant.new('b', window.has_focus()),
       // -1 marks a window on all workspaces, as in wmctrl; get_workspace() would report the active workspace for it.
-      workspace: GLib.Variant.new('i', window.is_on_all_workspaces() ? -1 : window.get_workspace().index()),
+      // A window without a workspace gets -1 too.
+      workspace: GLib.Variant.new('i', window.is_on_all_workspaces() ? -1 : window.get_workspace()?.index() ?? -1),
       monitor: GLib.Variant.new('i', window.get_monitor()),
       in_current_workspace: GLib.Variant.new('b', window.located_on_workspace(global.workspace_manager.get_active_workspace())),
       on_all_workspaces: GLib.Variant.new('b', window.is_on_all_workspaces()),
@@ -352,15 +347,14 @@ export default class Extension {
       minimized: GLib.Variant.new('b', window.minimized),
       demands_attention: GLib.Variant.new('b', window.demands_attention),
       pid: GLib.Variant.new('i', window.get_pid()),
-      wm_class_instance: GLib.Variant.new('s', window.get_wm_class_instance() ?? ''),
+      wm_class_instance: this._stringVariant(window.get_wm_class_instance()),
       ...this._rectInfo(window.get_frame_rect()),
       moveable: GLib.Variant.new('b', window.allows_move()),
       resizeable: GLib.Variant.new('b', window.allows_resize()),
       canclose: GLib.Variant.new('b', window.can_close()),
       canmaximize: GLib.Variant.new('b', window.can_maximize()),
       canminimize: GLib.Variant.new('b', window.can_minimize()),
-      // Mutter returns null for a missing role, and D-Bus has no null, so it goes out as an empty string.
-      role: GLib.Variant.new('s', window.get_role() ?? ''),
+      role: this._stringVariant(window.get_role()),
       layer: GLib.Variant.new('u', window.get_layer()),
       window_type: GLib.Variant.new('u', window.get_window_type()),
       frame_type: GLib.Variant.new('u', window.get_frame_type()),
@@ -381,7 +375,7 @@ export default class Extension {
     const activeIndex = global.workspace_manager.get_active_workspace_index();
     return Array.from({length: global.workspace_manager.get_n_workspaces()}, (_, index) => ({
       index: GLib.Variant.new('u', index),
-      name: GLib.Variant.new('s', Meta.prefs_get_workspace_name(index)),
+      name: this._stringVariant(Meta.prefs_get_workspace_name(index)),
       active: GLib.Variant.new('b', index === activeIndex),
     }));
   }
@@ -392,7 +386,7 @@ export default class Extension {
   }
 
   GetTitle(winid) {
-    return this._findWindow(winid).get_title();
+    return this._findWindow(winid).get_title() ?? '';
   }
 
   MoveToWorkspace(winid, workspaceNum) {
@@ -436,16 +430,21 @@ export default class Extension {
   }
 
   Toggle(command, winid) {
+    const window = this._findWindow(winid);
     // Both commands of a pair switch the same state, so e.g. unstick works like stick.
-    const toggle = TOGGLES[command.replace(/^un/, '')];
-    if (!toggle) {
-      throw new Error(`Cannot toggle: ${command}`);
-    }
-    const [field, run, undo] = toggle;
-    if (this._windowInfo(this._findWindow(winid))[field].unpack()) {
-      this[undo](winid);
-    } else {
-      this[run](winid);
+    switch (command.replace(/^un/, '')) {
+      case 'stick':
+        return window.is_on_all_workspaces() ? this.Unstick(winid) : this.Stick(winid);
+      case 'keepabove':
+        return window.is_above() ? this.UnkeepAbove(winid) : this.KeepAbove(winid);
+      case 'fullscreen':
+        return window.is_fullscreen() ? this.Unfullscreen(winid) : this.Fullscreen(winid);
+      case 'maximize':
+        return window.is_maximized() ? this.Unmaximize(winid) : this.Maximize(winid);
+      case 'minimize':
+        return window.minimized ? this.Unminimize(winid) : this.Minimize(winid);
+      default:
+        throw new Error(`Cannot toggle: ${command}`);
     }
   }
 
