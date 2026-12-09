@@ -444,7 +444,7 @@ checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
 [[package]]
 name = "wl-proxy"
 version = "0.1.5"
-source = "git+https://github.com/ronny-rentner/wl-proxy?branch=readable-fd#a5097ad7f12eb6bc8b3739aeba0b788dea650abf"
+source = "git+https://github.com/ronny-rentner/wl-proxy?branch=gwctl#1c1c5161f2e5c330e40b6425355dea27b692c0dd"
 dependencies = [
  "debug-fn",
  "error_reporter",
